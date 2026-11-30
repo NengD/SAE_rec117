@@ -1,0 +1,126 @@
+{% extends 'rec117/administration/base_admin.html' %}
+{% load videos %}
+
+{% block title %}Administration{% endblock %}
+{% block titre_admin %}Administration des vidéos{% endblock %}
+
+{% block admin_contenu %}
+    {% if configuration_form %}
+    <section class="admin-carte" id="reglage-carrousel">
+        <h2>⚙ Réglages de l'accueil</h2>
+        <p class="admin-aide">X = nombre de nouveaux extraits affichés dans le carrousel de la page d'accueil.</p>
+        <form method="post" action="{% url 'admin_configuration' %}" class="admin-url">
+            {% csrf_token %}
+            {{ configuration_form.nombre_videos_carrousel }}
+            <button type="submit" class="btn btn-play">Enregistrer</button>
+        </form>
+        {% if configuration_form.nombre_videos_carrousel.errors %}
+            <p class="admin-erreur">{{ configuration_form.nombre_videos_carrousel.errors|striptags }}</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <!-- 1. Créer une interview : la playlist qui regroupera les extraits -->
+    <section class="admin-carte">
+        <h2>🎬 Créer une interview (playlist)</h2>
+        <p class="admin-aide">Une interview complète n'a pas de vidéo : c'est la playlist de ses extraits.
+            Créez-la ici, puis ajoutez-lui des extraits.</p>
+        <a class="btn btn-play" href="{% url 'admin_ajouter' 'interview' %}">Créer une interview</a>
+    </section>
+
+    <!-- 2. Ajouter un extrait à partir de l'URL de sa vidéo -->
+    <section class="admin-carte">
+        <h2>➕ Ajouter un extrait</h2>
+        <p class="admin-aide">Collez l'adresse d'une vidéo YouTube ou Vimeo : le titre, la miniature, l'auteur, la durée, la description et la date
+            sont récupérés automatiquement quand c'est possible. Vous complétez ensuite le reste à la main.</p>
+        <form method="get" class="admin-url">
+            <input type="text" name="url" id="id_url" required
+                   placeholder="https://youtu.be/…  ou  https://vimeo.com/…" autofocus>
+            <button type="submit" class="btn btn-play" formaction="{% url 'admin_ajouter' 'extrait' %}">Ajouter l'extrait</button>
+        </form>
+    </section>
+
+    <!-- 3. Les interviews. Un clic sur une interview affiche ses extraits (sa playlist) -->
+    <section class="admin-carte">
+        <h2>🎬 Interviews complètes <span class="admin-compteur">{{ interviews|length }}</span></h2>
+        {% if interviews %}
+        <p class="admin-aide admin-aide--petit">Cliquez sur une interview pour voir ses extraits.</p>
+        <div class="admin-tableau-conteneur">
+            <table class="admin-tableau">
+                <thead>
+                    <tr><th></th><th>Titre</th><th>Artiste</th><th>Lieu</th><th>Tournage</th><th>Mise en ligne</th><th>Durée</th><th>Extraits</th><th></th></tr>
+                </thead>
+                <tbody>
+                {% for interview in interviews %}
+                    {# La ligne de l'interview : un clic dessus ouvre ou ferme la ligne suivante #}
+                    <tr class="admin-interview" data-extraits="extraits-{{ interview.pk }}">
+                        <td><img class="admin-miniature" src="{{ interview|miniature_de }}" alt="" onerror="this.onerror=null; this.src='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='"></td>
+                        <td class="admin-titre"><span class="admin-fleche"></span> {{ interview.titreInterview }}</td>
+                        <td>{{ interview.artiste.nomArtiste }}</td>
+                        <td>{{ interview.lieu.villeLieu|default:"—" }}</td>
+                        <td>{{ interview.dateTournage|date:"d/m/Y"|default:"—" }}</td>
+                        <td>{{ interview.dateMiseEnLigne|date:"d/m/Y"|default:"—" }}</td>
+                        <td>{{ interview.duree_totale|duree|default:"—" }}</td>
+                        <td>{{ interview.extraits.all|length }}</td>
+                        <td class="admin-actions">
+                            <a class="btn-petit" href="{% url 'admin_modifier' 'interview' interview.pk %}">✎ Modifier</a>
+                            <a class="btn-petit btn-petit--danger" href="{% url 'admin_supprimer' 'interview' interview.pk %}">🗑 Supprimer</a>
+                        </td>
+                    </tr>
+
+                    {# Les extraits de l'interview, cachés au départ #}
+                    <tr class="admin-extraits" id="extraits-{{ interview.pk }}" hidden>
+                        <td colspan="9">
+                            {% if interview.extraits.all %}
+                            <table class="admin-tableau admin-tableau--extraits">
+                                <thead>
+                                    <tr><th></th><th>N°</th><th>Titre</th><th>Mise en ligne</th><th>Durée</th><th>Questions</th><th>Vidéo</th><th></th></tr>
+                                </thead>
+                                <tbody>
+                                {% for extrait in interview.extraits.all %}
+                                    <tr>
+                                        <td><img class="admin-miniature" src="{{ extrait|miniature_de }}" alt="" onerror="this.onerror=null; this.src='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='"></td>
+                                        <td>{{ extrait.ordreSequence }}</td>
+                                        <td class="admin-titre">{{ extrait.titreExtrait }}</td>
+                                        <td>{{ extrait.dateMiseEnLigne|date:"d/m/Y"|default:"—" }}</td>
+                                        <td>{{ extrait.duree|duree|default:"—" }}</td>
+                                        <td class="admin-question">{% for lien in extrait.timecodes.all %}<span class="admin-timecode">{{ lien.timecode|duree }}</span> {{ lien.question.texteQuestion|truncatechars:50 }}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td>
+                                        <td>{% include 'rec117/administration/plateformes.html' with video=extrait %}</td>
+                                        <td class="admin-actions">
+                                            <a class="btn-petit" href="{% url 'admin_modifier' 'extrait' extrait.pk %}">✎ Modifier</a>
+                                            <a class="btn-petit btn-petit--danger" href="{% url 'admin_supprimer' 'extrait' extrait.pk %}">🗑 Supprimer</a>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                            {% else %}
+                            <p class="admin-vide">Aucun extrait dans cette interview pour l'instant.</p>
+                            {% endif %}
+                            <a class="btn-petit admin-ajout-extrait" href="{% url 'admin_ajouter' 'extrait' %}?interview={{ interview.pk }}">➕ Ajouter un extrait à cette interview</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="admin-vide">Aucune interview pour l'instant.</p>
+        {% endif %}
+    </section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Un clic sur une interview affiche ou cache ses extraits (sauf sur les boutons Modifier / Supprimer)
+document.querySelectorAll('.admin-interview').forEach(ligne => {
+    ligne.addEventListener('click', e => {
+        if (e.target.closest('a')) return;
+        const extraits = document.getElementById(ligne.dataset.extraits);
+        extraits.hidden = !extraits.hidden;
+        ligne.classList.toggle('ouverte', !extraits.hidden);
+    });
+});
+</script>
+{% endblock %}

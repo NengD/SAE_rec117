@@ -1,0 +1,530 @@
+/* === Fenêtre modale d'une vidéo (Style Lecteur Web Original) === */
+
+body.modal-ouverte {
+    overflow: hidden;
+}
+
+/* --- Boutons principaux --- */
+.btn {
+    padding: 12px 28px;
+    border: none;
+    border-radius: 30px; 
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.btn-play {
+    background-color: var(--primary-accent);
+    color: var(--bg-color);
+}
+
+.btn-play:hover {
+    background-color: #00b3cc;
+    box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
+}
+
+.btn-info {
+    background-color: transparent;
+    color: var(--text-color);
+    border: 1px solid var(--text-color);
+}
+
+.btn-info:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* --- Fenêtre modale --- */
+.modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: rgba(0, 0, 0, 0.95); 
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    backdrop-filter: blur(5px);
+}
+
+.modal-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.modal-content {
+    background-color: var(--bg-color);
+    width: 95%;
+    max-width: 1100px;
+    border-radius: 20px;
+    overflow: hidden;
+    position: relative;
+    transform: translateY(20px);
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-color);
+}
+
+.modal-overlay.active .modal-content {
+    transform: translateY(0);
+}
+
+.close-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: rgba(10, 10, 10, 0.7);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 45px;
+    height: 45px;
+    font-size: 1.5rem;
+    cursor: pointer;
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: background 0.3s ease;
+}
+
+.close-btn:hover {
+    background: var(--primary-accent);
+    color: var(--bg-color);
+}
+
+/* Vignette en haut de la fiche : hauteur limitée pour que la fiche tienne à l'écran */
+.modal-header {
+    flex-shrink: 0;
+    height: 35vh;        /* 35 % de la hauteur de l'écran */
+    min-height: 200px;
+    max-height: 320px;
+    background-color: #000;
+    background-size: cover;
+    background-position: center;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    padding: 40px;
+}
+
+.modal-header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0; height: 150px;
+    background: linear-gradient(to top, var(--bg-color), transparent);
+}
+
+.modal-header-content {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+}
+
+.modal-header h2 {
+    font-size: 2.5rem;
+    margin: 0;
+    color: #fff;
+    max-width: 60%;
+    text-transform: uppercase;
+}
+
+.player-choice {
+    background: rgba(26, 26, 28, 0.8);
+    padding: 10px 20px;
+    border-radius: 30px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.95rem;
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+}
+
+.player-choice select {
+    background: transparent;
+    color: var(--primary-accent);
+    border: none;
+    outline: none;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 1rem;
+}
+
+.modal-body {
+    padding: 40px;
+    overflow-y: auto;
+}
+
+.fiche:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.modal-info {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    margin-bottom: 25px;
+    font-weight: 600;
+}
+
+.format-badge {
+    background: transparent;
+    border: 1px solid var(--primary-accent);
+    padding: 6px 12px;
+    font-size: 0.9rem;
+    border-radius: 20px;
+    color: var(--primary-accent);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.modal-layout {
+    display: flex;
+    gap: 50px;
+}
+
+.modal-desc-box {
+    flex: 2;
+}
+
+.modal-desc {
+    font-size: 1.05rem;
+    line-height: 1.7;
+    margin-bottom: 30px;
+    color: var(--text-color);
+}
+
+.modal-meta-box {
+    flex: 1;
+    align-self: flex-start;  /* le bloc gris ne s'étire pas sur toute la hauteur */
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+    background: var(--surface-color);
+    padding: 20px;
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+}
+
+.modal-meta-box p {
+    margin: 0 0 12px;
+}
+
+.modal-meta-box p:last-child {
+    margin-bottom: 0;
+}
+
+.modal-meta-box strong {
+    color: var(--text-color);
+    display: block;
+    margin-bottom: 2px;
+}
+
+/* --- Questions de la vidéo (cliquables, avec leur timecode) --- */
+.questions-video {
+    margin-bottom: 25px;
+}
+
+.questions-video h3 {
+    font-size: 1rem;
+    margin: 0 0 10px;
+    color: var(--primary-accent);
+    text-transform: uppercase;
+}
+
+.liste-questions {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.btn-timecode {
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    text-align: left;
+    background: var(--surface-color);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.btn-timecode:hover,
+.btn-timecode.actif {
+    border-color: var(--primary-accent);
+}
+
+.btn-timecode .timecode {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: var(--primary-accent);
+}
+
+/* --- Bifurcations --- */
+.related-content {
+    margin-top: 40px;
+    border-top: 1px solid var(--border-color);
+    padding-top: 30px;
+}
+
+.related-content h3 {
+    font-size: 1.3rem;
+    margin-bottom: 10px;
+    color: var(--primary-accent);
+    text-transform: uppercase;
+}
+
+.related-content p.subtitle {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    margin-top: 0;
+    margin-bottom: 20px;
+}
+
+.related-links-container {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.btn-related {
+    background-color: var(--surface-color);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    padding: 10px 20px;
+    border-radius: 30px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 400;
+    transition: all 0.3s ease;
+}
+
+.btn-related:hover {
+    background-color: var(--text-color);
+    color: var(--bg-color);
+}
+
+/* --- Lecteur vidéo (ajouté par modal.js à la place de la miniature) --- */
+
+/* Pendant la lecture, l'en-tête prend les proportions d'une vidéo, sans dépasser l'écran */
+.modal-header.en-lecture {
+    height: auto;
+    aspect-ratio: 16 / 9;
+    max-height: 60vh;
+    padding: 0;
+}
+
+/* Pendant la lecture, on cache le titre, le bouton et le dégradé */
+.modal-header.en-lecture .modal-header-content,
+.modal-header.en-lecture::after {
+    display: none;
+}
+
+.lecteur-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+/* --- Modale sur téléphone --- */
+@media (max-width: 700px) {
+    /* Plein écran ; dvh tient compte de la barre d'adresse mobile */
+    .modal-content {
+        width: 100%;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        overflow-y: auto;
+    }
+
+    .fiche:not([hidden]) {
+        display: block;
+    }
+
+    .modal-header {
+        height: auto;
+        min-height: 220px;
+        padding: 60px 20px 20px;
+    }
+
+    /* Titre au-dessus, bouton et choix du lecteur en dessous */
+    .modal-header-content {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+    }
+
+    .modal-header h2 {
+        font-size: 1.6rem;
+        max-width: 100%;
+    }
+
+    .modal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    /* Pendant la lecture, la vidéo garde son format 16/9 */
+    .modal-header.en-lecture {
+        min-height: 0;
+        padding: 0;
+    }
+
+    .close-btn {
+        position: sticky;
+        top: 12px;
+        align-self: flex-end;
+        flex-shrink: 0;
+        margin: 12px 12px -57px 0;
+    }
+
+    .modal-body {
+        padding: 20px;
+        overflow: visible;
+    }
+
+    .modal-info {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    /* Description puis bloc d'infos, l'un sous l'autre */
+    .modal-layout {
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .modal-meta-box { align-self: stretch; }
+
+    .btn {
+        padding: 10px 20px;
+        font-size: 0.9rem;
+    }
+
+    /* Bifurcations : un bouton par ligne */
+    .btn-related {
+        width: 100%;
+        text-align: left;
+    }
+}
+
+/* --- Playlist d'une interview complète (fiche_interview.html) --- */
+
+.playlist {
+    list-style: none;
+    margin: 0 0 15px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.playlist-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background-color: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 6px 10px;
+}
+
+/* Extrait en cours de lecture */
+.playlist-item.en-cours {
+    border-color: var(--primary-accent);
+    box-shadow: 0 0 8px var(--primary-accent);
+}
+
+.playlist-lire {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    background: none;
+    border: 0;
+    color: var(--text-color);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    padding: 4px 0;
+}
+
+.playlist-numero {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background-color: var(--bg-color);
+    color: var(--primary-accent);
+    font-weight: 700;
+}
+
+.playlist-item.en-cours .playlist-numero {
+    background-color: var(--primary-accent);
+    color: var(--bg-color);
+}
+
+.playlist-titre {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.playlist-titre small {
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* « Fiche » garde sa taille, même sur téléphone */
+.playlist .playlist-fiche {
+    width: auto;
+    flex-shrink: 0;
+    padding: 6px 14px;
+}
+
+.playlist-vide {
+    color: var(--text-muted);
+}
+
+.playlist-commandes {
+    display: flex;
+    gap: 10px;
+}
+
+.playlist-commandes .btn-related {
+    flex: 1;
+    text-align: center;
+}

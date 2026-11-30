@@ -1,0 +1,163 @@
+
+{% extends 'rec117/base.html' %}
+{% load static videos %}
+
+{% block title %}Accueil{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'rec117/css/home.css' %}">
+<link rel="stylesheet" href="{% static 'rec117/css/modal.css' %}">
+{% endblock %}
+
+{% block content %}
+    <!-- Carrousel des nouveaux extraits -->
+    {% if derniers_extraits %}
+    <section class="hero hero-carousel" aria-label="Nouveaux extraits" data-hero-carousel>
+        {% for extrait in derniers_extraits %}
+        <article class="hero-slide{% if forloop.first %} active{% endif %}" style="background-image: url('{{ extrait|miniature_de }}')" data-hero-slide {% if not forloop.first %}aria-hidden="true"{% endif %}>
+            <div class="hero-content">
+                <h1 class="hero-title">{{ extrait.interview.artiste.nomArtiste }}</h1>
+                <div class="hero-meta">
+                    <span>📍 {% include 'rec117/partials/lieu.html' with interview=extrait.interview %}</span>
+                    <span>{% include 'rec117/partials/genres.html' with artiste=extrait.interview.artiste %}</span>
+                </div>
+                <p class="hero-desc">{{ extrait.titreExtrait }} <strong>Découvrez cet extrait et bifurquez selon vos envies.</strong></p>
+                <div class="hero-buttons">
+                    <button class="btn btn-play" data-fiche="extrait-{{ extrait.idExtrait }}">▶ Lire l'extrait</button>
+                    <button class="btn btn-info" data-fiche="extrait-{{ extrait.idExtrait }}">ℹ Plus d'infos</button>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+        <div class="hero-carousel-controls">
+            <button type="button" class="hero-carousel-button" data-hero-previous aria-label="Interview précédente">‹</button>
+            <div class="hero-carousel-dots">
+                {% for extrait in derniers_extraits %}
+                <button type="button" class="hero-carousel-dot{% if forloop.first %} active{% endif %}" data-hero-dot="{{ forloop.counter0 }}" aria-label="Afficher l'extrait {{ forloop.counter }}"></button>
+                {% endfor %}
+            </div>
+            <button type="button" class="hero-carousel-button" data-hero-next aria-label="Interview suivante">›</button>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Barre de filtres -->
+    <!-- Barre de filtres (Boutons Pilules avec pastilles de couleurs) -->
+    <div class="filters-bar">
+        <label>🔍 Genres :</label>
+
+        <!-- Conteneur des pilules colorées -->
+        <div class="genre-chips-container" id="genre-chips">
+            <button type="button" class="chip-btn active" data-value="">
+                <span class="color-badge" style="background: #ffffff; box-shadow: 0 0 6px #ffffff;"></span>
+                Tous
+            </button>
+            {% for genre in genres %}
+                <button type="button" class="chip-btn" data-value="{{ genre.idGenre }}">
+                    <span class="color-badge" style="background: {{ genre.codeCouleur|default:'#888888' }}; box-shadow: 0 0 6px {{ genre.codeCouleur|default:'#888888' }};"></span>
+                    {{ genre.nomGenre }}
+                </button>
+            {% endfor %}
+        </div>
+
+        <!-- Vrai select masqué : permet à home.js de garder son filtre d'origine sans rien casser -->
+        <select id="filter-genre" style="display: none;">
+            <option value="">Toutes les Couleurs (Genres)</option>
+            {% for genre in genres %}
+                <option value="{{ genre.idGenre }}">{{ genre.nomGenre }}</option>
+            {% endfor %}
+        </select>
+
+        <select id="filter-lieu" class="filter-select">
+            <option value="">Tous les Lieux</option>
+            {% for lieu in lieux %}
+                <option value="{{ lieu.idLieu }}">{{ lieu.nomLieu }} ({{ lieu.villeLieu }})</option>
+            {% endfor %}
+        </select>
+
+        <select id="filter-artiste" class="filter-select">
+            <option value="">Tous les Artistes</option>
+            {% for artiste in artistes %}
+                <option value="{{ artiste.idArtiste }}">{{ artiste.nomArtiste }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <section class="advanced-search" aria-labelledby="advanced-search-title">
+        <h2 id="advanced-search-title">Recherche avancée</h2>
+        <div class="advanced-search-fields">
+            <label>
+                Mots-clés
+                <input id="search-keywords" type="search"
+                       placeholder="Artiste, ville, lieu, question..."
+                       autocomplete="off">
+            </label>
+            <label>
+                Du
+                <input id="search-date-from" type="date">
+            </label>
+            <label>
+                Au
+                <input id="search-date-to" type="date">
+            </label>
+            <button id="search-reset" type="button" class="search-reset">Réinitialiser</button>
+        </div>
+    </section>
+
+    <!-- Rangées de vidéos -->
+    <main class="content-section">
+        <div class="theme-row">
+            <div class="row-title">Extraits & Questions spécifiques</div>
+            <div class="carousel-shell">
+                <button class="carousel-control carousel-control-previous" type="button" aria-label="Voir les extraits précédents">‹</button>
+                <div class="carousel">
+                {% for extrait in extraits %}
+                    {% include 'rec117/partials/carte.html' with interview=extrait.interview type_fiche="extrait" id_fiche=extrait.idExtrait titre=extrait.titreExtrait type="Extrait" video=extrait %}
+                {% endfor %}
+                </div>
+                <button class="carousel-control carousel-control-next" type="button" aria-label="Voir les extraits suivants">›</button>
+            </div>
+        </div>
+
+        <div class="theme-row">
+            <div class="row-title">Interviews Complètes</div>
+            <div class="carousel-shell">
+                <button class="carousel-control carousel-control-previous" type="button" aria-label="Voir les interviews précédentes">‹</button>
+                <div class="carousel">
+                {% for interview in interviews %}
+                    {% include 'rec117/partials/carte.html' with type_fiche="interview" id_fiche=interview.idInterview titre=interview.titreInterview type="Intégrale" video=interview %}
+                {% endfor %}
+                </div>
+                <button class="carousel-control carousel-control-next" type="button" aria-label="Voir les interviews suivantes">›</button>
+            </div>
+        </div>
+    </main>
+
+    {% include 'rec117/partials/video_modal.html' %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'rec117/js/modal.js' %}"></script>
+<script src="{% static 'rec117/js/home.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const chipBtns = document.querySelectorAll('.chip-btn');
+    const hiddenSelect = document.getElementById('filter-genre');
+
+    chipBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            // Bascule le style visuel actif
+            chipBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            // Transmet la valeur au filtre masqué pour que home.js mette à jour la grille
+            if (hiddenSelect) {
+                hiddenSelect.value = btn.dataset.value;
+                hiddenSelect.dispatchEvent(new Event('change'));
+            }
+        });
+    });
+});
+</script>
+
+{% endblock %}

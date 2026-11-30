@@ -1,0 +1,178 @@
+/* === Styles communs aux deux pages (Style Web-App / Streaming Original) === */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap');
+
+:root {
+    --bg-color: #0a0a0a; /* Noir profond */
+    --surface-color: #1a1a1c; /* Gris très foncé pour les éléments de surface */
+    --primary-accent: #00e5ff; /* Cyan néon pour les actions */
+    --text-color: #f0f0f5;
+    --text-muted: #9a9a9a;
+    --hover-color: #ffffff;
+    --border-color: #2a2a2c;
+    --font-main: 'Outfit', sans-serif;
+}
+
+body {
+    font-family: var(--font-main);
+    margin: 0;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* --- Barre de navigation --- */
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 5%;
+    background-color: rgba(10, 10, 10, 0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-color);
+    position: fixed;
+    top: 0;
+    width: 100%;
+    box-sizing: border-box;
+    z-index: 100;
+}
+
+.logo,
+.admin header .logo {
+    font-weight: 700;
+    font-size: 1.6rem;
+    color: var(--text-color);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.logo:visited,
+.logo:focus,
+.logo:active,
+.admin header .logo,
+.admin header .logo:visited,
+.admin header .logo:focus,
+.admin header .logo:active {
+    color: var(--text-color);
+    text-decoration: none !important;
+}
+
+.logo:hover,
+.admin header .logo:hover {
+    color: var(--text-color);
+    text-decoration: none !important;
+}
+
+.logo::before {
+    content: '▶';
+    color: var(--primary-accent);
+    font-size: 1.2rem;
+}
+
+.nav-links a {
+    color: var(--text-color);
+    margin-left: 30px;
+    text-decoration: none;
+    font-size: 1rem;
+    font-weight: 400;
+    transition: all 0.3s ease;
+    padding: 5px 0;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+    color: var(--primary-accent);
+    border-bottom: 2px solid var(--primary-accent);
+}
+
+/* Bouton « Administration » de la barre de navigation */
+.nav-links a.nav-admin {
+    border: 1px solid var(--border-color);
+    border-radius: 30px;
+    padding: 6px 14px;
+}
+
+.nav-links a.nav-admin:hover,
+.nav-links a.nav-admin.active {
+    border: 1px solid var(--primary-accent);
+}
+
+.nav-session {
+    display: inline;
+    margin-left: 30px;
+}
+
+.nav-session button {
+    background: none;
+    border: 0;
+    color: var(--text-color);
+    cursor: pointer;
+    font: inherit;
+    font-size: 1rem;
+    letter-spacing: 1px;
+    padding: 5px 0;
+    text-transform: uppercase;
+}
+
+.nav-session button:hover {
+    color: var(--primary-accent);
+}
+
+/* --- Pastille de couleur musicale --- */
+.color-badge {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-right: 8px;
+    background: var(--couleur-genre, #888888);
+    box-shadow: 0 0 8px var(--couleur-genre, #888888);
+}
+
+/* --- Barre de navigation sur téléphone --- */
+@media (max-width: 900px) {
+    header {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px 12px;
+        padding: 10px 4%;
+    }
+
+    .logo {
+        font-size: 1.2rem;
+    }
+
+    .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px 14px;
+    }
+
+    .nav-links a {
+        margin-left: 0;
+        font-size: 0.8rem;
+    }
+
+    .nav-session {
+        margin-left: 0;
+    }
+
+    .nav-session button {
+        font-size: 0.8rem;
+    }
+
+    .nav-links a.nav-admin {
+        padding: 4px 10px;
+    }
+
+    body {
+        padding-top: 115px !important;
+    }
+}

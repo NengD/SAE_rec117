@@ -1,0 +1,19 @@
+{# Fenêtre modale : elle contient une fiche cachée par vidéo. modal.js affiche la bonne #}
+<div id="video-modal" class="modal-overlay">
+    <div class="modal-content">
+        <button class="close-btn" id="modal-close">&times;</button>
+
+        {% for interview in interviews %}
+            {% include 'rec117/partials/fiche_interview.html' %}
+        {% endfor %}
+
+        {% for extrait in extraits %}
+            {% include 'rec117/partials/fiche_extrait.html' %}
+        {% endfor %}
+    </div>
+</div>
+
+
+{# API officielles de YouTube et Vimeo : elles préviennent modal.js quand une vidéo est finie, pour enchaîner la playlist #}
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="https://player.vimeo.com/api/player.js"></script>
