@@ -1,4 +1,3 @@
-
 # SAE BUT3 - Site Navigateur Vidéo
  
 **Sujet du projet :**
@@ -58,12 +57,6 @@ Le script, à lancer depuis la racine du dépôt :
 Le script peut être relancé autant de fois que voulu : il réutilise le venv et ne touche pas à une base déjà remplie.
 Pour arrêter le site : `Ctrl+C` dans la fenêtre du terminal (ou fermer la fenêtre sous Windows).
 Pour repartir d'une base neuve : supprimer `SaeProj/db.sqlite3` puis relancer le script.
-
-## Comptes utilisateur et administration
-
-Le lien **Créer un compte** permet de créer un compte utilisateur standard ; **Connexion** permet ensuite de se connecter. Ces comptes peuvent regarder les vidéos et n'ont aucun droit d'administration. L'accès à la page d'administration des vidéos et son bouton sont réservés aux comptes staff.
-
-Le lancement crée le compte administrateur initial `admin` (mot de passe initial `rec117`). Changez ce mot de passe avant toute mise en ligne. Pour gérer les utilisateurs ou attribuer les droits staff, connectez-vous à `/admin/` avec un compte administrateur.
  
 Problèmes fréquents :
 - *« Python introuvable »* : installer Python 3.12+ (et sous Windows, cocher « Add to PATH »), puis relancer.
@@ -90,12 +83,7 @@ Puis ouvrir http://127.0.0.1:8000/
  
 Les fois suivantes, il suffit d'activer le venv puis de lancer `python manage.py runserver` depuis `SaeProj/`.
  
-> ⚠️ `peuplement_reel.run()` **vide toute la base** avant de la remplir (2 artistes, 4 questions, 2 interviews, 8 extraits), puis crée les 2 profils de base :
->
-> | Profil | Identifiant | Mot de passe | Droits |
-> | --- | --- | --- | --- |
-> | Administrateur | `admin` | `rec117` | administration du site et `/admin/` |
-> | Utilisateur simple | `test` | `test` | aucun droit d'administration |
+> ⚠️ `peuplement_reel.run()` **vide toute la base** avant de la remplir (2 artistes, 4 questions, 2 interviews, 8 extraits, et un utilisateur `testeur` / `password123`).
  
 ## Lancer les tests
  
@@ -107,3 +95,58 @@ python manage.py test rec117
 Les tests simulent les réponses de YouTube et Vimeo : pas besoin d'Internet.
  
 ---
+ 
+## Pages du site
+ 
+| URL | Page |
+| --- | --- |
+| `/` | redirige vers `/rec117/` |
+| `/rec117/` | Mode Lecture (accueil) |
+| `/rec117/mindmap/` | Mode Carte Mentale |
+| `/rec117/administration/` | administration des vidéos |
+| `/rec117/administration/connexion/` | connexion à l'administration |
+| `/rec117/administration/<interview\|extrait>/ajouter/` | ajout d'une vidéo (`?url=…` pour pré-remplir) |
+| `/rec117/administration/<interview\|extrait>/<id>/modifier/` | modification |
+| `/rec117/administration/<interview\|extrait>/<id>/supprimer/` | suppression (avec confirmation) |
+| `/admin/` | administration Django standard (artistes, genres, lieux, questions, comptes) |
+ 
+---
+ 
+## Administration
+ 
+- Compte créé automatiquement par le script : **`admin` / `rec117`** (à changer sur `/admin/` si le site est mis en ligne).
+- Le réglage `ADMINISTRATION_OUVERTE` dans `SaeProj/SaeProj/settings.py` décide qui peut gérer les vidéos :
+  - `True` (valeur actuelle) : tout le monde, sans connexion, pratique pour les démos ;
+  - `False` : seulement les comptes « staff », les autres sont envoyés vers la page de connexion.
+- Pour ajouter une vidéo : coller son URL YouTube ou Vimeo dans `/rec117/administration/`, vérifier les champs pré-remplis (badges « ✓ auto »), compléter le reste puis enregistrer. L'artiste, le lieu ou la question peuvent être choisis dans la liste ou créés directement depuis le formulaire.
+---
+ 
+## Structure du projet
+ 
+```
+SAE_BUT3_Site_Navigateur_Video/
+├── README.md
+├── requirements.txt          ← dépendances (Django 6.1.2, asgiref, sqlparse)
+├── lancer.sh / lancer.bat    ← installation + lancement en un clic
+└── SaeProj/                  ← projet Django
+    ├── manage.py
+    ├── SaeProj/              ← configuration (settings.py, urls.py, wsgi.py, asgi.py)
+    └── rec117/               ← l'application
+        ├── models.py             ← GenreMusical, Artiste, Lieu, Question, Interview, Extrait, ProfilUtilisateur
+        ├── urls.py               ← routes de l'application
+        ├── views.py              ← pages publiques (accueil, carte mentale)
+        ├── views_admin.py        ← administration des vidéos
+        ├── forms.py              ← formulaires de l'administration
+        ├── infos_video.py        ← récupération automatique des infos YouTube / Vimeo
+        ├── peuplement_reel.py    ← données de démonstration
+        ├── tests.py              ← tests automatiques
+        ├── management/commands/creer_admin.py
+        ├── templatetags/videos.py   ← filtres de template (miniature, durée)
+        ├── migrations/
+        ├── templates/rec117/     ← HTML (pages, partials, administration)
+        └── static/rec117/        ← CSS et JavaScript
+```
+ 
+**Modèle de données :** un **extrait** est une vidéo qui appartient à une **interview** (lecture linéaire) et répond à une **question** (lecture transversale). Une interview regroupe ses extraits dans l'ordre (`ordreSequence`) pour former une playlist. C'est ce double lien qui permet de passer de « la suite de l'interview » à « la même question posée à un autre artiste ».
+ 
+ 
