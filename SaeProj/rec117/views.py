@@ -37,6 +37,9 @@ def _interviews_avec_relations():
     return Interview.objects.select_related("artiste", "lieu").prefetch_related(
         "artiste__genres",
         Prefetch("extraits", queryset=extraits),
+    )
+
+
 def _lecteur_prefere(user):
     if not user.is_authenticated:
         return "YOUTUBE"
