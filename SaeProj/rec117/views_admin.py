@@ -139,6 +139,12 @@ def _deviner_artiste(infos):
     return None
 
 
+def _video_avec_relations(type_video):
+    modele = MODELES[type_video][0]
+    relations = ('artiste', 'lieu') if type_video == 'interview' else ('interview__artiste',)
+    return modele.objects.select_related(*relations)
+
+
 def _valeurs_initiales(type_video, infos):
     """Pré-remplit le formulaire avec ce qui a été trouvé.
     Retourne (valeurs, noms des champs remplis automatiquement)."""
@@ -176,7 +182,7 @@ def _doublons(url):
     if not url:
         return []
     filtre = Q(urlYoutube=url) | Q(urlVimeo=url)
-    return list(Extrait.objects.filter(filtre))
+    return list(Extrait.objects.filter(filtre).select_related('interview__artiste'))
 
 
 @staff_requis
@@ -185,7 +191,7 @@ def ajouter(request, type_video):
     POST : enregistre la vidéo."""
     if type_video not in MODELES:
         return redirect('admin_videos')
-    modele, Formulaire, _ = MODELES[type_video]
+    _, Formulaire, _ = MODELES[type_video]
     infos, auto = None, set()
 
     if request.method == 'POST':
@@ -221,8 +227,8 @@ def ajouter(request, type_video):
 def modifier(request, type_video, pk):
     if type_video not in MODELES:
         return redirect('admin_videos')
-    modele, Formulaire, _ = MODELES[type_video]
-    video = get_object_or_404(modele, pk=pk)
+    _, Formulaire, _ = MODELES[type_video]
+    video = get_object_or_404(_video_avec_relations(type_video), pk=pk)
     form = Formulaire(request.POST or None, instance=video)
     formset = _formset_questions(type_video, form, request.POST or None)
     if request.method == 'POST' and _tout_est_valide(form, formset):
@@ -238,8 +244,10 @@ def supprimer(request, type_video, pk):
     """GET : page de confirmation. POST : suppression."""
     if type_video not in MODELES:
         return redirect('admin_videos')
-    modele, _, _ = MODELES[type_video]
-    video = get_object_or_404(modele, pk=pk)
+    queryset = _video_avec_relations(type_video)
+    if type_video == 'interview':
+        queryset = queryset.prefetch_related('extraits')
+    video = get_object_or_404(queryset, pk=pk)
     if request.method == 'POST':
         nom = str(video)
         video.delete()

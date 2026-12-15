@@ -3,11 +3,16 @@ import json
 from unittest import mock
 
 from django.contrib.auth.models import User
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from . import infos_video
-from .models import Artiste, ConfigurationSite, Extrait, GenreMusical, Interview, ProfilUtilisateur, Question
+from .models import (
+    Artiste, ConfigurationSite, Extrait, GenreMusical, Interview, Lieu, ProfilUtilisateur,
+    Question, QuestionExtrait,
+)
 
 
 class AnalyseUrlTests(TestCase):
@@ -114,6 +119,47 @@ class AccueilNouveautesTests(TestCase):
 
         self.assertRedirects(reponse, reverse('admin_videos'))
         self.assertEqual(ConfigurationSite.objects.get().nombre_videos_carrousel, 6)
+
+
+class PagesQueryCountTests(TestCase):
+    def setUp(self):
+        artiste = Artiste.objects.create(nomArtiste='Rivkah')
+        artiste.genres.add(GenreMusical.objects.create(nomGenre='Pop', codeCouleur='#1DB954'))
+        lieu = Lieu.objects.create(nomLieu='Studio', villeLieu='Orléans', paysLieu='France')
+        question = Question.objects.create(texteQuestion='Présentation')
+
+        for index in range(8):
+            interview = Interview.objects.create(
+                titreInterview=f'Interview {index}',
+                artiste=artiste,
+                lieu=lieu,
+            )
+            extrait = Extrait.objects.create(
+                titreExtrait=f'Extrait {index}',
+                ordreSequence=1,
+                interview=interview,
+            )
+            QuestionExtrait.objects.create(extrait=extrait, question=question)
+
+    def assert_page_query_count_bounded(self, url):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(len(queries), 35)
+
+    def test_accueil_precharge_les_relations_des_fiches(self):
+        self.assert_page_query_count_bounded(reverse('home'))
+
+    def test_carte_mentale_precharge_les_relations_de_la_carte_et_des_fiches(self):
+        self.assert_page_query_count_bounded(reverse('mind_map'))
+
+    @override_settings(ADMINISTRATION_OUVERTE=True)
+    def test_accueil_administration_precharge_les_relations_des_lignes(self):
+        self.client.force_login(User.objects.create_user('chef', is_staff=True))
+        self.assert_page_query_count_bounded(reverse('admin_videos'))
+
+
 class PageProfilTests(TestCase):
     def test_profil_demande_une_connexion_utilisateur(self):
         url = reverse('profil')
