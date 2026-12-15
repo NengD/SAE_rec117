@@ -197,6 +197,23 @@ class PageProfilTests(TestCase):
         self.assertEqual(profil.lecteurPrefere, 'VIMEO')
         self.assertContains(self.client.get(reverse('profil')), '<option value="VIMEO" selected>')
 
+    def test_lecteur_prefere_est_selectionne_dans_les_fiches_video(self):
+        utilisateur = User.objects.create_user('visiteur', password='x')
+        ProfilUtilisateur.objects.create(user=utilisateur, lecteurPrefere='VIMEO')
+        artiste = Artiste.objects.create(nomArtiste='Rivkah')
+        interview = Interview.objects.create(titreInterview='Interview Rivkah', artiste=artiste)
+        Extrait.objects.create(
+            titreExtrait='Extrait Rivkah', ordreSequence=1, interview=interview,
+            urlYoutube='https://youtu.be/youtube', urlVimeo='https://vimeo.com/vimeo',
+        )
+        self.client.force_login(utilisateur)
+
+        for page in ('home', 'mind_map'):
+            with self.subTest(page=page):
+                reponse = self.client.get(reverse(page))
+                self.assertContains(reponse, '<option value="vimeo" selected>')
+                self.assertNotContains(reponse, '<option value="youtube" selected>')
+
     def test_page_profil_est_reservee_aux_comptes_non_staff(self):
         staff = User.objects.create_user('chef', password='x', is_staff=True)
         self.client.force_login(staff)

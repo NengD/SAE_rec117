@@ -37,6 +37,14 @@ def _interviews_avec_relations():
     return Interview.objects.select_related("artiste", "lieu").prefetch_related(
         "artiste__genres",
         Prefetch("extraits", queryset=extraits),
+def _lecteur_prefere(user):
+    if not user.is_authenticated:
+        return "YOUTUBE"
+    return (
+        ProfilUtilisateur.objects.filter(user=user)
+        .values_list("lecteurPrefere", flat=True)
+        .first()
+        or "YOUTUBE"
     )
 
 
@@ -53,6 +61,7 @@ class HomeView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["lecteur_prefere"] = _lecteur_prefere(self.request.user)
 
         # Données pour les filtres
         context['genres'] = GenreMusical.objects.all()
@@ -82,6 +91,7 @@ class MindMapView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["lecteur_prefere"] = _lecteur_prefere(self.request.user)
 
         # Données pour les branches de la carte
         context['artistes'] = Artiste.objects.prefetch_related("genres", "interviews")
