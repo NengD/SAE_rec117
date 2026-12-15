@@ -54,7 +54,7 @@
             </button>
             {% for genre in genres %}
                 <button type="button" class="chip-btn" data-value="{{ genre.idGenre }}">
-                    <span class="color-badge" style="background: {{ genre.codeCouleur|default:'#888888' }}; box-shadow: 0 0 6px {{ genre.codeCouleur|default:'#888888' }};"></span>
+                    <span class="color-badge" data-color="{{ genre.codeCouleur|default:'#888888' }}"></span>
                     {{ genre.nomGenre }}
                 </button>
             {% endfor %}
@@ -141,6 +141,12 @@
 <script src="{% static 'rec117/js/home.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.color-badge[data-color]').forEach(badge => {
+        const color = badge.dataset.color;
+        badge.style.backgroundColor = color;
+        badge.style.boxShadow = `0 0 6px ${color}`;
+    });
+
     const chipBtns = document.querySelectorAll('.chip-btn');
     const hiddenSelect = document.getElementById('filter-genre');
 
