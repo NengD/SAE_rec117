@@ -118,9 +118,12 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 
-# L'administration des vidéos est toujours réservée aux comptes staff.
+# Paramètres de connexion utilisés par l'administration des vidéos.
 LOGIN_URL = 'admin_connexion'
 LOGIN_REDIRECT_URL = 'admin_videos'
+
+# Accès à l'administration rec117 : False par défaut (comptes staff uniquement).
+ADMINISTRATION_OUVERTE = False
 
 
 # Email

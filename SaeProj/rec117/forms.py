@@ -143,6 +143,7 @@ class InterviewForm(forms.ModelForm):
         self.fields['artiste'].required = False
         self.fields['artiste'].empty_label = '— Choisir un artiste —'
         self.fields['lieu'].empty_label = '— Lieu non précisé —'
+        self.fields['dateMiseEnLigne'].required = False
 
     def clean(self):
         donnees = super().clean()
