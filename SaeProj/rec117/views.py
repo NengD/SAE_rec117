@@ -79,12 +79,6 @@ class HomeView(TemplateView):
         context['derniers_extraits'] = _extraits_avec_relations().order_by(
             '-dateMiseEnLigne', '-idExtrait'
         )[:nombre_videos]
-        context['dernieres_interviews'] = Interview.objects.order_by(
-            '-dateMiseEnLigne', '-idInterview'
-        )[:nombre_videos]
-
-        # Interview à la une : la dernière ajoutée en base
-        context['interview_a_la_une'] = Interview.objects.order_by('idInterview').last()
 
         return context
 
