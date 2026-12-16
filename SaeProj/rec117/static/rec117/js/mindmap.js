@@ -8,21 +8,32 @@ const searchInput = document.getElementById('mindmap-keywords');
 const dateFrom = document.getElementById('mindmap-date-from');
 const dateTo = document.getElementById('mindmap-date-to');
 const result = document.getElementById('mindmap-result');
+const pageStatus = document.getElementById('graph-page-status');
+const pagePrevious = document.getElementById('graph-page-previous');
+const pageNext = document.getElementById('graph-page-next');
+const emptyMessage = document.getElementById('graph-empty');
 const data = [...document.querySelectorAll('#mindmap-data .map-data')].map(element => ({
     ...element.dataset,
     relations: element.dataset.relations ? element.dataset.relations.split(',').filter(Boolean) : [],
 }));
 const byId = new Map(data.map(node => [node.id, node]));
-let activeType = 'all';
-let selectedId = null;
-let zoom = 1;
-let carteOuverte = false;
-const navigation = [];
-
+const categories = [
+    { type: 'category', categoryType: 'artiste', label: 'Artistes' },
+    { type: 'category', categoryType: 'lieu', label: 'Lieux' },
+    { type: 'category', categoryType: 'genre', label: 'Genres' },
+    { type: 'category', categoryType: 'question', label: 'Questions' },
+];
 const typeNames = {
     artiste: 'Artiste', lieu: 'Lieu', genre: 'Genre', question: 'Question',
     interview: 'Interview', extrait: 'Extrait',
 };
+const pageSize = window.matchMedia('(max-width: 600px)').matches ? 4 : 8;
+let activeType = 'all';
+let selectedId = null;
+let currentView = 'closed';
+let currentPage = 0;
+let zoom = 1;
+const navigation = [];
 
 function normaliserRecherche(texte) {
     return texte
@@ -31,28 +42,60 @@ function normaliserRecherche(texte) {
         .replace(/[\u0300-\u036f]/g, '');
 }
 
-function matches(node) {
+function hasFilters() {
+    return Boolean(searchInput.value.trim() || dateFrom.value || dateTo.value);
+}
+
+function matchesText(node) {
     const words = normaliserRecherche(searchInput.value).trim().split(/\s+/).filter(Boolean);
-    const textMatch = words.every(word => normaliserRecherche(node.search || '').includes(word));
-    const dateMatch = (!dateFrom.value || (node.date && node.date >= dateFrom.value))
+    return words.every(word => normaliserRecherche(node.search || '').includes(word));
+}
+
+function matchesDate(node) {
+    if (!['interview', 'extrait'].includes(node.type)) return true;
+    return (!dateFrom.value || (node.date && node.date >= dateFrom.value))
         && (!dateTo.value || (node.date && node.date <= dateTo.value));
-    return textMatch && dateMatch && (activeType === 'all' || node.type === activeType);
+}
+
+function matchesSearch(node) {
+    return matchesText(node) && matchesDate(node)
+        && (activeType === 'all' || node.type === activeType);
 }
 
 function relatedTo(node) {
     return node.relations.map(id => byId.get(id)).filter(Boolean);
 }
 
-function showDetails(node, ajouterHistorique = true) {
-    if (ajouterHistorique && selectedId && selectedId !== node.id) {
-        navigation.push(selectedId);
+function saveNavigation() {
+    navigation.push({
+        activeType,
+        currentPage,
+        currentView,
+        selectedId,
+    });
+}
+
+function setActiveType(type) {
+    activeType = type;
+    document.querySelectorAll('.type-filter').forEach(button => {
+        const active = button.dataset.type === type;
+        button.classList.toggle('actif', active);
+        button.setAttribute('aria-pressed', String(active));
+    });
+}
+
+function detailFor(node) {
+    if (!node) {
+        detailsTitle.textContent = 'Carte mentale fermée';
+        detailsDescription.textContent = 'Cliquez sur rec117 pour ouvrir la carte.';
+        detailsRelations.replaceChildren();
+        return;
     }
-    carteOuverte = true;
-    selectedId = node.id;
-    const relations = relatedTo(node);
+
     detailsTitle.textContent = node.label;
-    detailsDescription.textContent = `${typeNames[node.type]} · ${relations.length} relation${relations.length > 1 ? 's' : ''}`;
+    detailsDescription.textContent = `${typeNames[node.type]} · ${relatedTo(node).length} relation${relatedTo(node).length > 1 ? 's' : ''}`;
     detailsRelations.replaceChildren();
+
     if (node.fiche) {
         const openButton = document.createElement('button');
         openButton.type = 'button';
@@ -61,157 +104,302 @@ function showDetails(node, ajouterHistorique = true) {
         openButton.textContent = '▶ Ouvrir la vidéo';
         detailsRelations.appendChild(openButton);
     }
-    relations.forEach(relation => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = `relation relation--${relation.type}`;
-        button.textContent = `${relation.type === 'interview' || relation.type === 'extrait' ? '▶ ' : ''}${relation.label}`;
-        if (relation.fiche) {
-            button.dataset.fiche = relation.fiche;
-        } else {
-            button.addEventListener('click', () => {
-                showDetails(relation);
-                render();
-            });
-        }
-        detailsRelations.appendChild(button);
-    });
+}
+
+function getVisibleItems() {
+    if (currentView === 'overview') return [];
+    if (currentView === 'category') {
+        return data.filter(node => node.type === activeType && matchesText(node));
+    }
+    if (currentView === 'item') {
+        const selected = byId.get(selectedId);
+        if (!selected) return [];
+        return relatedTo(selected).filter(matchesDate);
+    }
+    if (currentView === 'search') return data.filter(matchesSearch);
+    return [];
+}
+
+function getPage(items) {
+    const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+    currentPage = Math.min(currentPage, pageCount - 1);
+    return {
+        items: items.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
+        pageCount,
+    };
+}
+
+function pointOnCircle(index, count, radius = 34) {
+    const angle = -Math.PI / 2 + (index / Math.max(count, 1)) * Math.PI * 2;
+    return { x: 50 + Math.cos(angle) * radius, y: 50 + Math.sin(angle) * radius };
+}
+
+function updateDetails(items) {
+    const selected = currentView === 'item' ? byId.get(selectedId) : null;
+    if (selected) {
+        detailFor(selected);
+        items.filter(node => node.id !== selected.id).forEach(node => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = `relation relation--${node.type}`;
+            button.textContent = `${node.fiche ? '▶ ' : ''}${node.label}`;
+            if (node.fiche) {
+                button.dataset.fiche = node.fiche;
+            } else {
+                button.addEventListener('click', () => openItem(node));
+            }
+            detailsRelations.appendChild(button);
+        });
+        return;
+    }
+
+    detailsRelations.replaceChildren();
+    if (currentView === 'closed') {
+        detailFor(null);
+    } else if (currentView === 'overview') {
+        detailsTitle.textContent = 'Choisissez une catégorie';
+        detailsDescription.textContent = 'Sélectionnez un type de métadonnée pour commencer.';
+    } else if (currentView === 'category') {
+        detailsTitle.textContent = categories.find(category => category.categoryType === activeType)?.label || 'Résultats';
+        detailsDescription.textContent = 'Choisissez un élément dans le graphe.';
+    } else {
+        detailsTitle.textContent = 'Résultats de recherche';
+        detailsDescription.textContent = 'Choisissez un élément dans le graphe. Les dates s’appliquent aux vidéos.';
+    }
+}
+
+function openCategory(type, save = true) {
+    if (save) saveNavigation();
+    setActiveType(type);
+    currentView = 'category';
+    selectedId = null;
+    currentPage = 0;
     render();
 }
 
-function layout(visible) {
-    const center = { x: 50, y: 50 };
-    const metadata = visible.filter(node => ['artiste', 'lieu', 'genre', 'question'].includes(node.type));
-    const videos = visible.filter(node => ['interview', 'extrait'].includes(node.type));
-    const positions = new Map();
-    positions.set('root', center);
-    metadata.forEach((node, index) => {
-        const angle = -Math.PI / 2 + (index / Math.max(metadata.length, 1)) * Math.PI * 2;
-        positions.set(node.id, { x: 50 + Math.cos(angle) * 34, y: 50 + Math.sin(angle) * 34 });
-    });
-    videos.forEach((node, index) => {
-        const angle = -Math.PI / 2 + (index / Math.max(videos.length, 1)) * Math.PI * 2;
-        positions.set(node.id, { x: 50 + Math.cos(angle) * 18, y: 50 + Math.sin(angle) * 18 });
-    });
-    return positions;
+function openItem(node, save = true) {
+    if (save) saveNavigation();
+    currentView = 'item';
+    selectedId = node.id;
+    currentPage = 0;
+    render();
 }
 
 function render() {
-    const searchActive = searchInput.value.trim() || dateFrom.value || dateTo.value || activeType !== 'all';
-    let visible = carteOuverte ? data.filter(matches) : [];
-    if (carteOuverte && !searchActive && !selectedId) {
-        visible = data.filter(node => ['artiste', 'lieu', 'genre', 'question'].includes(node.type));
-    } else if (carteOuverte && !searchActive && selectedId) {
-        const selected = byId.get(selectedId);
-        visible = selected ? [selected, ...relatedTo(selected)] : visible;
-    }
-    const positions = layout(visible);
+    const mapOpen = currentView !== 'closed';
+    const hasSearch = hasFilters();
+    if (mapOpen && hasSearch && currentView === 'overview') currentView = 'search';
+
+    let visibleItems = getVisibleItems();
+    const { items: pageItems, pageCount } = getPage(visibleItems);
+    const overviewCategories = currentView === 'overview'
+        ? categories.map(category => ({
+            ...category,
+            count: data.filter(node => node.type === category.categoryType).length,
+        }))
+        : [];
+    const positions = new Map();
+    const coordinates = new Map();
+    const isItemView = currentView === 'item';
+    const selected = isItemView ? byId.get(selectedId) : null;
+
     nodesContainer.replaceChildren();
     lines.replaceChildren();
     graph.style.setProperty('--graph-zoom', zoom);
-    document.getElementById('graph-empty').hidden = !searchActive || visible.length > 0;
-    result.textContent = `${visible.length} élément${visible.length > 1 ? 's' : ''} affiché${visible.length > 1 ? 's' : ''}`;
 
-    const root = document.createElement('button');
-    root.className = 'graph-node graph-root';
-    root.textContent = 'rec117';
-    root.title = carteOuverte
-        ? (navigation.length ? 'Revenir à l’étape précédente' : 'Fermer la carte mentale')
-        : 'Ouvrir la carte mentale';
-    root.style.left = '50%';
-    root.style.top = '50%';
-    root.addEventListener('click', () => {
-        if (!carteOuverte) {
-            carteOuverte = true;
-            selectedId = null;
-            navigation.length = 0;
-            detailsTitle.textContent = 'Carte mentale ouverte';
-            detailsDescription.textContent = 'Choisissez une catégorie pour commencer.';
-            detailsRelations.replaceChildren();
-        } else if (navigation.length) {
-            showDetails(byId.get(navigation.pop()), false);
-            return;
-        } else if (selectedId) {
-            selectedId = null;
-            detailsTitle.textContent = 'Carte mentale ouverte';
-            detailsDescription.textContent = 'Choisissez une catégorie pour continuer.';
-            detailsRelations.replaceChildren();
-        } else {
-            carteOuverte = false;
-            selectedId = null;
-            detailsTitle.textContent = 'Carte mentale fermée';
-            detailsDescription.textContent = 'Cliquez sur rec117 pour ouvrir la carte.';
-            detailsRelations.replaceChildren();
-        }
+    if (currentView === 'overview' || currentView === 'category' || currentView === 'search') {
+        positions.set('root', { x: 50, y: 50 });
+        const ring = currentView === 'overview' ? 28 : 35;
+        const ringItems = currentView === 'overview' ? overviewCategories : pageItems;
+        ringItems.forEach((node, index) => positions.set(node.type === 'category' ? `category-${node.categoryType}` : node.id, pointOnCircle(index, ringItems.length, ring)));
+    } else if (isItemView) {
+        positions.set(selectedId, { x: 50, y: 50 });
+        pageItems.forEach((node, index, list) => {
+            positions.set(node.id, pointOnCircle(index, list.length, 28));
+        });
+    }
+
+    {
+        const root = document.createElement('button');
+        root.type = 'button';
+        root.className = 'graph-node graph-root';
+        root.textContent = 'rec117';
+        const action = currentView === 'closed'
+            ? 'Ouvrir la carte mentale'
+            : navigation.length
+                ? 'Revenir à l’étape précédente'
+                : 'Fermer la carte mentale';
+        root.title = action;
+        root.setAttribute('aria-label', action);
+        root.style.left = '50%';
+        root.style.top = isItemView ? '10%' : '50%';
+        root.addEventListener('click', controlWithRoot);
+        nodesContainer.appendChild(root);
+        coordinates.set('root', { x: 50, y: 50 });
+    }
+
+    if (currentView === 'overview') {
+        overviewCategories.forEach(category => {
+            const element = document.createElement('button');
+            element.type = 'button';
+            element.className = 'graph-node graph-category';
+            element.textContent = `${category.label} (${category.count})`;
+            element.style.left = `${positions.get(`category-${category.categoryType}`).x}%`;
+            element.style.top = `${positions.get(`category-${category.categoryType}`).y}%`;
+            element.addEventListener('click', () => openCategory(category.categoryType));
+            nodesContainer.appendChild(element);
+            coordinates.set(`category-${category.categoryType}`, positions.get(`category-${category.categoryType}`));
+        });
+    } else {
+        const graphItems = isItemView ? [selected, ...pageItems].filter(Boolean) : pageItems;
+        graphItems.forEach(node => {
+            const position = positions.get(node.id);
+            if (!position) return;
+            const element = document.createElement('button');
+            element.type = 'button';
+            element.className = `graph-node graph-${node.type}${selectedId === node.id ? ' selected' : ''}`;
+            element.textContent = node.label;
+            element.title = `${typeNames[node.type]} : ${node.label}`;
+            element.style.left = `${position.x}%`;
+            element.style.top = `${position.y}%`;
+            if (node.fiche) element.dataset.fiche = node.fiche;
+            element.addEventListener('click', () => {
+                if (isItemView && selectedId === node.id) return;
+                if (node.fiche) {
+                    detailFor(node);
+                } else {
+                    openItem(node);
+                }
+            });
+            nodesContainer.appendChild(element);
+            coordinates.set(node.id, position);
+        });
+    }
+
+    if (currentView === 'overview') {
+        overviewCategories.forEach(category => {
+            const position = coordinates.get(`category-${category.categoryType}`);
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', '50%');
+            line.setAttribute('y1', '50%');
+            line.setAttribute('x2', `${position.x}%`);
+            line.setAttribute('y2', `${position.y}%`);
+            lines.appendChild(line);
+        });
+    } else if (isItemView) {
+        pageItems.forEach(node => {
+            const from = coordinates.get(selectedId);
+            const to = coordinates.get(node.id);
+            if (!from || !to) return;
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', `${from.x}%`);
+            line.setAttribute('y1', `${from.y}%`);
+            line.setAttribute('x2', `${to.x}%`);
+            line.setAttribute('y2', `${to.y}%`);
+            line.classList.add('highlight');
+            lines.appendChild(line);
+        });
+    } else if (currentView === 'category' || currentView === 'search') {
+        pageItems.forEach(node => {
+            const position = coordinates.get(node.id);
+            if (!position) return;
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', '50%');
+            line.setAttribute('y1', '50%');
+            line.setAttribute('x2', `${position.x}%`);
+            line.setAttribute('y2', `${position.y}%`);
+            lines.appendChild(line);
+        });
+    }
+
+    const total = currentView === 'overview' ? overviewCategories.length : visibleItems.length;
+    const shown = currentView === 'overview' ? overviewCategories.length : pageItems.length;
+    result.textContent = currentView === 'closed'
+        ? 'Carte fermée'
+        : `${shown} élément${shown > 1 ? 's' : ''} affiché${shown > 1 ? 's' : ''} sur ${total}`;
+    pageStatus.textContent = pageCount > 1
+        ? `Page ${currentPage + 1} / ${pageCount}`
+        : '';
+    pagePrevious.disabled = !mapOpen || currentPage === 0;
+    pageNext.disabled = !mapOpen || currentPage >= pageCount - 1;
+    emptyMessage.hidden = !(mapOpen && currentView !== 'overview' && visibleItems.length === 0);
+    emptyMessage.textContent = hasFilters()
+        ? 'Aucun résultat pour cette recherche. Les dates ne filtrent que les vidéos.'
+        : 'Aucun élément dans cette catégorie.';
+    updateDetails(pageItems);
+}
+
+function controlWithRoot() {
+    if (currentView === 'closed') {
+        setActiveType('all');
+        currentView = hasFilters() ? 'search' : 'overview';
+        selectedId = null;
+        currentPage = 0;
         render();
-    });
-    nodesContainer.appendChild(root);
+        return;
+    }
 
-    const coordinates = new Map([['root', { x: 50, y: 50 }]]);
-    visible.forEach(node => {
-        const position = positions.get(node.id);
-        coordinates.set(node.id, position);
-        const element = document.createElement('button');
-        element.className = `graph-node graph-${node.type}${selectedId === node.id ? ' selected' : ''}`;
-        element.textContent = node.label;
-        element.title = `${typeNames[node.type]} : ${node.label}`;
-        element.style.left = `${position.x}%`;
-        element.style.top = `${position.y}%`;
-        if (node.fiche) {
-            element.dataset.fiche = node.fiche;
-        }
-        element.addEventListener('click', () => showDetails(node));
-        nodesContainer.appendChild(element);
-    });
+    const previous = navigation.pop();
+    if (previous) {
+        setActiveType(previous.activeType);
+        currentPage = previous.currentPage;
+        currentView = previous.currentView;
+        selectedId = previous.selectedId;
+        render();
+        return;
+    }
 
-    visible.forEach(node => relatedTo(node).filter(relation => coordinates.has(relation.id)).forEach(relation => {
-        const from = coordinates.get(node.id);
-        const to = coordinates.get(relation.id);
-        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        line.setAttribute('x1', `${from.x}%`);
-        line.setAttribute('y1', `${from.y}%`);
-        line.setAttribute('x2', `${to.x}%`);
-        line.setAttribute('y2', `${to.y}%`);
-        line.classList.toggle('highlight', selectedId === node.id || selectedId === relation.id);
-        lines.appendChild(line);
-    }));
-    visible.filter(node => ['artiste', 'lieu', 'genre', 'question'].includes(node.type)).forEach(node => {
-        const position = coordinates.get(node.id);
-        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        line.setAttribute('x1', '50%');
-        line.setAttribute('y1', '50%');
-        line.setAttribute('x2', `${position.x}%`);
-        line.setAttribute('y2', `${position.y}%`);
-        line.classList.toggle('highlight', selectedId === node.id);
-        lines.prepend(line);
-    });
+    setActiveType('all');
+    currentView = 'closed';
+    selectedId = null;
+    currentPage = 0;
+    render();
 }
 
 document.querySelectorAll('.type-filter').forEach(button => button.addEventListener('click', () => {
-    document.querySelectorAll('.type-filter').forEach(item => item.classList.remove('actif'));
-    button.classList.add('actif');
-    activeType = button.dataset.type;
-    carteOuverte = true;
-    navigation.length = 0;
-    selectedId = null;
-    render();
+    const type = button.dataset.type;
+    if (type === 'all') {
+        saveNavigation();
+        setActiveType('all');
+        currentView = hasFilters() ? 'search' : 'overview';
+        selectedId = null;
+        currentPage = 0;
+        render();
+    } else {
+        openCategory(type);
+    }
 }));
+
 [searchInput, dateFrom, dateTo].forEach(input => input.addEventListener('input', () => {
-    carteOuverte = true;
+    if (currentView !== 'search') saveNavigation();
+    currentView = hasFilters() ? 'search' : 'overview';
+    selectedId = null;
+    currentPage = 0;
     render();
 }));
+
 document.getElementById('mindmap-reset').addEventListener('click', () => {
     searchInput.value = '';
     dateFrom.value = '';
     dateTo.value = '';
-    activeType = 'all';
-    carteOuverte = true;
-    selectedId = null;
     navigation.length = 0;
-    document.querySelectorAll('.type-filter').forEach(item => item.classList.toggle('actif', item.dataset.type === 'all'));
+    setActiveType('all');
+    currentView = 'overview';
+    selectedId = null;
+    currentPage = 0;
+    render();
+});
+
+pagePrevious.addEventListener('click', () => {
+    currentPage = Math.max(0, currentPage - 1);
+    render();
+});
+pageNext.addEventListener('click', () => {
+    currentPage += 1;
     render();
 });
 document.getElementById('graph-zoom-in').addEventListener('click', () => { zoom = Math.min(1.35, zoom + .1); render(); });
 document.getElementById('graph-zoom-out').addEventListener('click', () => { zoom = Math.max(.75, zoom - .1); render(); });
 document.getElementById('graph-zoom-reset').addEventListener('click', () => { zoom = 1; render(); });
+
 render();

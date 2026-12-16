@@ -91,7 +91,10 @@ class MindMapView(TemplateView):
         context["lecteur_prefere"] = _lecteur_prefere(self.request.user)
 
         # Données pour les branches de la carte
-        context['artistes'] = Artiste.objects.prefetch_related("genres", "interviews")
+        context['artistes'] = Artiste.objects.prefetch_related(
+            "genres",
+            Prefetch("interviews", queryset=Interview.objects.prefetch_related("extraits")),
+        )
         context['questions'] = Question.objects.prefetch_related("extraits")
         context['genres'] = GenreMusical.objects.prefetch_related("artistes")
         context['lieux'] = Lieu.objects.prefetch_related("interviews")

@@ -56,15 +56,17 @@ class AccueilNouveautesTests(TestCase):
 
 class PagesQueryCountTests(TestCase):
     def setUp(self):
-        artiste = Artiste.objects.create(nomArtiste='Rivkah')
-        artiste.genres.add(GenreMusical.objects.create(nomGenre='Pop', codeCouleur='#1DB954'))
+        self.artiste = Artiste.objects.create(nomArtiste='Rivkah')
+        self.artiste.genres.add(GenreMusical.objects.create(nomGenre='Pop', codeCouleur='#1DB954'))
         lieu = Lieu.objects.create(nomLieu='Studio', villeLieu='Orléans', paysLieu='France')
         question = Question.objects.create(texteQuestion='Présentation')
+        self.interviews = []
+        self.extraits = []
 
         for index in range(8):
             interview = Interview.objects.create(
                 titreInterview=f'Interview {index}',
-                artiste=artiste,
+                artiste=self.artiste,
                 lieu=lieu,
             )
             extrait = Extrait.objects.create(
@@ -73,6 +75,8 @@ class PagesQueryCountTests(TestCase):
                 interview=interview,
             )
             QuestionExtrait.objects.create(extrait=extrait, question=question)
+            self.interviews.append(interview)
+            self.extraits.append(extrait)
 
     def assert_page_query_count_bounded(self, url):
         with CaptureQueriesContext(connection) as queries:
@@ -86,6 +90,17 @@ class PagesQueryCountTests(TestCase):
 
     def test_carte_mentale_precharge_les_relations_de_la_carte_et_des_fiches(self):
         self.assert_page_query_count_bounded(reverse('mind_map'))
+
+    def test_artiste_est_directement_relie_aux_interviews_et_aux_extraits(self):
+        response = self.client.get(reverse('mind_map'))
+
+        artiste_data = response.content.decode().split(
+            f'data-id="artiste-{self.artiste.idArtiste}"', 1,
+        )[1].split('</span>', 1)[0]
+        relations = artiste_data.partition('data-relations="')[2].partition('"')[0].split(',')
+
+        self.assertIn(f'interview-{self.interviews[0].idInterview}', relations)
+        self.assertIn(f'extrait-{self.extraits[0].idExtrait}', relations)
 
     @override_settings(ADMINISTRATION_OUVERTE=True)
     def test_accueil_administration_precharge_les_relations_des_lignes(self):

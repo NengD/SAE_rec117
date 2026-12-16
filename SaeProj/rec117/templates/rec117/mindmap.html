@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'rec117/css/modal.css' %}">
-<link rel="stylesheet" href="{% static 'rec117/css/mindmap.css' %}?v=8">
+<link rel="stylesheet" href="{% static 'rec117/css/mindmap.css' %}?v=10">
 {% endblock %}
 
 {% block content %}
@@ -14,10 +14,10 @@
         <div>
             <p class="eyebrow">Navigation par métadonnées</p>
             <h1>Carte mentale</h1>
-            <p class="mindmap-intro">Cliquez sur <strong>rec117</strong> pour ouvrir. Cliquez ensuite sur les éléments pour avancer.</p>
+            <p class="mindmap-intro">Choisissez une catégorie, puis un élément pour explorer ses liens.</p>
         </div>
         <div class="mindmap-search">
-            <label for="mindmap-keywords">Rechercher dans la carte</label>
+            <label for="mindmap-keywords">Rechercher dans la carte <span>(les dates filtrent les vidéos)</span></label>
             <div class="mindmap-search-row">
                 <input id="mindmap-keywords" type="search" placeholder="Artiste, ville, genre, question..." autocomplete="off">
                 <input id="mindmap-date-from" type="date" aria-label="Date de début">
@@ -32,13 +32,16 @@
         <div class="graph-panel">
             <div class="graph-toolbar">
                 <div class="graph-filters" role="group" aria-label="Types de métadonnées">
-                    <button class="type-filter actif" data-type="all">Tout</button>
-                    <button class="type-filter" data-type="artiste">Artistes</button>
-                    <button class="type-filter" data-type="lieu">Lieux</button>
-                    <button class="type-filter" data-type="genre">Genres</button>
-                    <button class="type-filter" data-type="question">Questions</button>
+                    <button class="type-filter actif" type="button" data-type="all" aria-pressed="true">Tout</button>
+                    <button class="type-filter" type="button" data-type="artiste" aria-pressed="false">Artistes</button>
+                    <button class="type-filter" type="button" data-type="lieu" aria-pressed="false">Lieux</button>
+                    <button class="type-filter" type="button" data-type="genre" aria-pressed="false">Genres</button>
+                    <button class="type-filter" type="button" data-type="question" aria-pressed="false">Questions</button>
                 </div>
                 <div class="graph-actions">
+                    <span id="graph-page-status" class="graph-page-status" aria-live="polite"></span>
+                    <button id="graph-page-previous" type="button" aria-label="Page précédente" disabled>‹</button>
+                    <button id="graph-page-next" type="button" aria-label="Page suivante" disabled>›</button>
                     <button id="graph-zoom-out" type="button" aria-label="Zoom arrière">−</button>
                     <button id="graph-zoom-reset" type="button">100%</button>
                     <button id="graph-zoom-in" type="button" aria-label="Zoom avant">+</button>
@@ -49,7 +52,7 @@
                 <div id="mindmap-nodes" class="mindmap-nodes"></div>
                 <div id="graph-empty" class="graph-empty" hidden>Aucun résultat pour cette recherche.</div>
             </div>
-            <p class="graph-help"><strong>rec117</strong> : ouvrir / revenir en arrière / fermer · cliquez sur une vidéo pour l’ouvrir.</p>
+            <p class="graph-help">Cliquez sur <strong>rec117</strong> pour ouvrir la carte, revenir à l’étape précédente ou la fermer à l’accueil. Cliquez sur une vidéo pour ouvrir sa fiche.</p>
         </div>
         <aside id="mindmap-details" class="mindmap-details">
             <p class="eyebrow">Exploration</p>
@@ -61,14 +64,12 @@
             <p class="eyebrow">Mode d’emploi</p>
             <h2>Comment ça marche ?</h2>
             <ol>
-                <li><strong>Cliquez sur « rec117 »</strong> au centre pour afficher la carte.</li>
-                <li><strong>Cliquez sur une catégorie</strong> : artiste, lieu, genre ou question.</li>
-                <li><strong>Cliquez sur un résultat</strong> pour voir les choix liés.</li>
-                <li><strong>Cliquez sur une vidéo</strong> pour ouvrir sa fiche.</li>
-                <li><strong>Recliquez sur « rec117 »</strong> pour revenir en arrière.</li>
-                <li>À la racine, cliquez encore une fois pour fermer la carte.</li>
+                <li>Cliquez sur <strong>rec117</strong> pour afficher les catégories.</li>
+                <li>Choisissez une catégorie, puis un élément pour explorer ses liens. Les interviews et leurs extraits apparaissent séparément.</li>
+                <li>Recliquez sur <strong>rec117</strong> pour revenir en arrière ; à l’accueil, il ferme la carte.</li>
+                <li>Les flèches de page permettent de parcourir les listes longues.</li>
             </ol>
-            <p class="guide-tip">💡 Vous ne pouvez pas casser la navigation : avancez avec les boutons et revenez avec « rec117 ».</p>
+            <p class="guide-tip">Les filtres de dates s’appliquent aux vidéos, sans masquer les artistes, lieux, genres ni questions.</p>
         </aside>
     </section>
 </main>
@@ -76,7 +77,7 @@
 {# Données de la carte : le graphe est construit côté client, sans arbre HTML imbriqué. #}
 <div id="mindmap-data" hidden>
     {% for artiste in artistes %}
-    <span class="map-data" data-id="artiste-{{ artiste.idArtiste }}" data-type="artiste" data-label="{{ artiste.nomArtiste }}" data-search="{{ artiste.nomArtiste }}{% for genre in artiste.genres.all %} {{ genre.nomGenre }}{% endfor %}" data-relations="{% for interview in artiste.interviews.all %}interview-{{ interview.idInterview }}{% if not forloop.last %},{% endif %}{% endfor %}"></span>
+    <span class="map-data" data-id="artiste-{{ artiste.idArtiste }}" data-type="artiste" data-label="{{ artiste.nomArtiste }}" data-search="{{ artiste.nomArtiste }}{% for genre in artiste.genres.all %} {{ genre.nomGenre }}{% endfor %}" data-relations="{% for interview in artiste.interviews.all %}{% if not forloop.first %},{% endif %}interview-{{ interview.idInterview }}{% for extrait in interview.extraits.all %},extrait-{{ extrait.idExtrait }}{% endfor %}{% endfor %}"></span>
     {% endfor %}
     {% for lieu in lieux %}
     <span class="map-data" data-id="lieu-{{ lieu.idLieu }}" data-type="lieu" data-label="{{ lieu.nomLieu }} ({{ lieu.villeLieu }})" data-search="{{ lieu.nomLieu }} {{ lieu.villeLieu }} {{ lieu.paysLieu }}" data-relations="{% for interview in lieu.interviews.all %}interview-{{ interview.idInterview }}{% if not forloop.last %},{% endif %}{% endfor %}"></span>
@@ -100,5 +101,5 @@
 
 {% block scripts %}
 <script src="{% static 'rec117/js/modal.js' %}"></script>
-<script src="{% static 'rec117/js/mindmap.js' %}?v=8"></script>
+<script src="{% static 'rec117/js/mindmap.js' %}?v=10"></script>
 {% endblock %}
