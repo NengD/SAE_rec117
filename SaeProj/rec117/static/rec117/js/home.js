@@ -67,8 +67,8 @@ document.querySelectorAll('.carousel-shell').forEach(carrousel => {
 
 // === Filtres ===
 // Chaque carte porte data-artiste, data-lieu et data-genres (voir partials/carte.html).
-// On cache les cartes qui ne correspondent pas aux trois menus.
-const filtreGenre = document.getElementById('filter-genre');
+// On cache les cartes qui ne correspondent pas au genre choisi (boutons pilules) et aux deux menus.
+const boutonsGenre = document.querySelectorAll('.chip-btn');
 const filtreLieu = document.getElementById('filter-lieu');
 const filtreArtiste = document.getElementById('filter-artiste');
 const cartes = document.querySelectorAll('.card');
@@ -83,7 +83,12 @@ function normaliserRecherche(texte) {
         .replace(/[\u0300-\u036f]/g, '');
 }
 
+function genreChoisi() {
+    return document.querySelector('.chip-btn.active')?.dataset.value || '';
+}
+
 function filtrerVideos() {
+    const genre = genreChoisi();
     const motsCles = (rechercheMotsCles?.value || '')
         .trim()
         .toLocaleLowerCase('fr-FR')
@@ -98,7 +103,7 @@ function filtrerVideos() {
         const contenu = normaliserRecherche(carte.dataset.search || '');
         const date = carte.dataset.date || '';
         const correspond =
-            (filtreGenre.value === '' || carte.dataset.genres.split(',').includes(filtreGenre.value)) &&
+            (genre === '' || carte.dataset.genres.split(',').includes(genre)) &&
             (filtreLieu.value === '' || carte.dataset.lieu === filtreLieu.value) &&
             (filtreArtiste.value === '' || carte.dataset.artiste === filtreArtiste.value) &&
             motsCles.every(mot => contenu.includes(mot)) &&
@@ -109,7 +114,11 @@ function filtrerVideos() {
     });
 }
 
-[filtreGenre, filtreLieu, filtreArtiste].forEach(filtre => filtre.addEventListener('change', filtrerVideos));
+boutonsGenre.forEach(bouton => bouton.addEventListener('click', () => {
+    boutonsGenre.forEach(autre => autre.classList.toggle('active', autre === bouton));
+    filtrerVideos();
+}));
+[filtreLieu, filtreArtiste].forEach(filtre => filtre.addEventListener('change', filtrerVideos));
 [rechercheMotsCles, rechercheDateDebut, rechercheDateFin]
     .filter(Boolean)
     .forEach(filtre => filtre.addEventListener('input', filtrerVideos));
@@ -118,10 +127,9 @@ document.getElementById('search-reset')?.addEventListener('click', () => {
     rechercheMotsCles.value = '';
     rechercheDateDebut.value = '';
     rechercheDateFin.value = '';
-    filtreGenre.value = '';
     filtreLieu.value = '';
     filtreArtiste.value = '';
-    document.querySelectorAll('.chip-btn').forEach(bouton => {
+    boutonsGenre.forEach(bouton => {
         bouton.classList.toggle('active', bouton.dataset.value === '');
     });
     filtrerVideos();

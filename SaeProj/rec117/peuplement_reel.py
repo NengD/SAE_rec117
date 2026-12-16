@@ -8,8 +8,6 @@ import urllib.request
 from django.contrib.auth.models import User
 
 from .infos_video import lire_page_youtube
-
-# Remplace 'app' par le nom de ton application Django (ex: 'videos')
 from .models import (
     GenreMusical,
     Artiste,
