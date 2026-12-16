@@ -41,8 +41,7 @@
     </section>
     {% endif %}
 
-    <!-- Barre de filtres -->
-    <!-- Barre de filtres (Boutons Pilules avec pastilles de couleurs) -->
+    <!-- Barre de filtres (boutons pilules avec pastilles de couleurs) -->
     <div class="filters-bar">
         <label>🔍 Genres :</label>
 
@@ -59,14 +58,6 @@
                 </button>
             {% endfor %}
         </div>
-
-        <!-- Vrai select masqué : permet à home.js de garder son filtre d'origine sans rien casser -->
-        <select id="filter-genre" style="display: none;">
-            <option value="">Toutes les Couleurs (Genres)</option>
-            {% for genre in genres %}
-                <option value="{{ genre.idGenre }}">{{ genre.nomGenre }}</option>
-            {% endfor %}
-        </select>
 
         <select id="filter-lieu" class="filter-select">
             <option value="">Tous les Lieux</option>
@@ -145,23 +136,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const color = badge.dataset.color;
         badge.style.backgroundColor = color;
         badge.style.boxShadow = `0 0 6px ${color}`;
-    });
-
-    const chipBtns = document.querySelectorAll('.chip-btn');
-    const hiddenSelect = document.getElementById('filter-genre');
-
-    chipBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            // Bascule le style visuel actif
-            chipBtns.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-
-            // Transmet la valeur au filtre masqué pour que home.js mette à jour la grille
-            if (hiddenSelect) {
-                hiddenSelect.value = btn.dataset.value;
-                hiddenSelect.dispatchEvent(new Event('change'));
-            }
-        });
     });
 });
 </script>
