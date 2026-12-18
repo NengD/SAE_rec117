@@ -10,22 +10,67 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parent.parent      # dossier SaeProj/ (celui de manage.py)
+RACINE_DEPOT = BASE_DIR.parent                         # racine du dépôt git (celle de wsgi.py pour Gandi)
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+# --- Réglages de production lus dans un fichier .env (facultatif) ------------
+# En local, il n'y a pas de fichier .env : le site tourne en mode développement,
+# exactement comme avant (lancer.sh / lancer.bat ne changent pas).
+# Sur Gandi, on crée à la main un fichier .env à la racine du dépôt (il est dans
+# .gitignore, il n'est donc jamais envoyé sur GitHub). Une ligne = CLE=valeur.
+def _charger_fichier_env(chemin):
+    if not chemin.is_file():
+        return
+    for ligne in chemin.read_text(encoding='utf-8').splitlines():
+        ligne = ligne.strip()
+        if not ligne or ligne.startswith('#') or '=' not in ligne:
+            continue
+        cle, valeur = ligne.split('=', 1)
+        # Une vraie variable d'environnement reste prioritaire sur le fichier.
+        os.environ.setdefault(cle.strip(), valeur.strip().strip('"').strip("'"))
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-^1a1o51miiu*vj8a9$p!8t-@m4q5)^9vk=e3b&dym_certam%+'
+
+_charger_fichier_env(Path(os.environ.get('DJANGO_ENV_FILE', RACINE_DEPOT / '.env')))
+
+
+def _env_bool(nom, defaut):
+    return os.environ.get(nom, defaut).strip().lower() in ('1', 'true', 'yes', 'oui', 'on')
+
+
+def _env_liste(nom):
+    return [x.strip() for x in os.environ.get(nom, '').split(',') if x.strip()]
+
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Sans réglage, DEBUG reste à True (développement local).
+DEBUG = _env_bool('DJANGO_DEBUG', '1')
 
-ALLOWED_HOSTS = []
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY est obligatoire quand DJANGO_DEBUG=0 (voir le fichier .env)."
+        )
+    # Clé de développement uniquement : jamais utilisée en production.
+    SECRET_KEY = 'django-insecure-^1a1o51miiu*vj8a9$p!8t-@m4q5)^9vk=e3b&dym_certam%+'
+
+# Noms de domaine autorisés, séparés par des virgules (ex. : monsite.fr,www.monsite.fr)
+ALLOWED_HOSTS = _env_liste('DJANGO_ALLOWED_HOSTS')
+if DEBUG and not ALLOWED_HOSTS:
+    ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '[::1]']
+
+# Adresses complètes (avec https://) depuis lesquelles les formulaires peuvent être envoyés.
+# Indispensable derrière le serveur Apache de Gandi en HTTPS, sinon erreur CSRF 403
+# sur la connexion et les formulaires d'administration.
+CSRF_TRUSTED_ORIGINS = _env_liste('DJANGO_CSRF_TRUSTED_ORIGINS')
 
 
 # Application definition
@@ -73,12 +118,26 @@ WSGI_APPLICATION = 'SaeProj.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# SQLite par défaut (local). PostgreSQL si DJANGO_DB=postgres (Gandi).
+if os.environ.get('DJANGO_DB', 'sqlite').strip().lower() == 'postgres':
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ.get('POSTGRES_DB', 'rec117'),
+            'USER': os.environ.get('POSTGRES_USER', 'hosting-db'),
+            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
+            'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+            'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+            'CONN_MAX_AGE': 60,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.environ.get('SQLITE_PATH', BASE_DIR / 'db.sqlite3'),
+        }
+    }
 
 
 # Password validation
@@ -115,7 +174,35 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+# « manage.py collectstatic » copie ici tous les CSS/JS (rec117 + admin Django).
+# Gandi : Apache sert directement les dossiers nommés static/ à la racine du site.
+STATIC_ROOT = RACINE_DEPOT / 'static'
+
+
+# --- Sécurité en production (DEBUG=False) ------------------------------------
+if not DEBUG:
+    SESSION_COOKIE_SECURE = _env_bool('DJANGO_HTTPS', '1')
+    CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    X_FRAME_OPTIONS = 'DENY'
+    # Redirection http -> https et HSTS : à activer seulement après avoir vérifié
+    # que le site s'ouvre bien en https:// (sinon boucle de redirection).
+    SECURE_SSL_REDIRECT = _env_bool('DJANGO_SSL_REDIRECT', '0')
+    if SECURE_SSL_REDIRECT:
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+        SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600'))
+
+
+# Avec DEBUG=False, Django n'affiche plus les erreurs : on les écrit sur la sortie
+# d'erreur, que Gandi range dans /srv/data/var/log/www/uwsgi.log.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+}
 
 
 # Paramètres de connexion utilisés par l'administration des vidéos.
@@ -129,8 +216,13 @@ ADMINISTRATION_OUVERTE = False
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# Le site n'envoie aucun e-mail. En production, Django exige quand même un « vrai »
+# moteur d'envoi (check --deploy) : SMTP, jamais utilisé en pratique.
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': (
+            'django.core.mail.backends.console.EmailBackend' if DEBUG
+            else 'django.core.mail.backends.smtp.EmailBackend'
+        ),
     },
 }

@@ -27,6 +27,9 @@ db.sqlite3
 media/
 staticfiles/
 
+# Fichiers statiques rassemblés par « manage.py collectstatic » (racine du dépôt)
+/static/
+
 # Variables d'environnement et secrets locaux
 .env
 .env.*

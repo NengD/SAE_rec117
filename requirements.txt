@@ -2,3 +2,5 @@ asgiref==3.12.1
 coverage==7.10.7
 Django==6.1.2
 sqlparse==0.6.0
+# Pilote PostgreSQL (base de données sur Gandi). Inutile en local avec SQLite, mais sans effet.
+psycopg[binary]==3.3.10
