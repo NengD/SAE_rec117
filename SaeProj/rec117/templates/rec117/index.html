@@ -23,7 +23,7 @@
                 </div>
                 <p class="hero-desc">{{ extrait.titreExtrait }} <strong>Découvrez cet extrait et bifurquez selon vos envies.</strong></p>
                 <div class="hero-buttons">
-                    <button class="btn btn-play" data-fiche="extrait-{{ extrait.idExtrait }}">▶ Lire l'extrait</button>
+                    <button class="btn btn-play" data-fiche="extrait-{{ extrait.idExtrait }}" data-debut="0" >▶ Lire l'extrait</button>
                     <button class="btn btn-info" data-fiche="extrait-{{ extrait.idExtrait }}">ℹ Plus d'infos</button>
                 </div>
             </div>
@@ -41,8 +41,7 @@
     </section>
     {% endif %}
 
-    <!-- Barre de filtres -->
-    <!-- Barre de filtres (Boutons Pilules avec pastilles de couleurs) -->
+    <!-- Barre de filtres (boutons pilules avec pastilles de couleurs) -->
     <div class="filters-bar">
         <label>🔍 Genres :</label>
 
@@ -54,19 +53,11 @@
             </button>
             {% for genre in genres %}
                 <button type="button" class="chip-btn" data-value="{{ genre.idGenre }}">
-                    <span class="color-badge" style="background: {{ genre.codeCouleur|default:'#888888' }}; box-shadow: 0 0 6px {{ genre.codeCouleur|default:'#888888' }};"></span>
+                    <span class="color-badge" data-color="{{ genre.codeCouleur|default:'#888888' }}"></span>
                     {{ genre.nomGenre }}
                 </button>
             {% endfor %}
         </div>
-
-        <!-- Vrai select masqué : permet à home.js de garder son filtre d'origine sans rien casser -->
-        <select id="filter-genre" style="display: none;">
-            <option value="">Toutes les Couleurs (Genres)</option>
-            {% for genre in genres %}
-                <option value="{{ genre.idGenre }}">{{ genre.nomGenre }}</option>
-            {% endfor %}
-        </select>
 
         <select id="filter-lieu" class="filter-select">
             <option value="">Tous les Lieux</option>
@@ -89,7 +80,7 @@
             <label>
                 Mots-clés
                 <input id="search-keywords" type="search"
-                       placeholder="Artiste, ville, lieu, question..."
+                       placeholder="Titre"
                        autocomplete="off">
             </label>
             <label>
@@ -141,21 +132,10 @@
 <script src="{% static 'rec117/js/home.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    const chipBtns = document.querySelectorAll('.chip-btn');
-    const hiddenSelect = document.getElementById('filter-genre');
-
-    chipBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            // Bascule le style visuel actif
-            chipBtns.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-
-            // Transmet la valeur au filtre masqué pour que home.js mette à jour la grille
-            if (hiddenSelect) {
-                hiddenSelect.value = btn.dataset.value;
-                hiddenSelect.dispatchEvent(new Event('change'));
-            }
-        });
+    document.querySelectorAll('.color-badge[data-color]').forEach(badge => {
+        const color = badge.dataset.color;
+        badge.style.backgroundColor = color;
+        badge.style.boxShadow = `0 0 6px ${color}`;
     });
 });
 </script>

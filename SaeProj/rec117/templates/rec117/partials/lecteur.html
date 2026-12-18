@@ -4,8 +4,8 @@
     <div class="player-choice">
         <label>Lecteur :</label>
         <select class="choix-lecteur">
-            {% if youtube %}<option value="youtube">YouTube</option>{% endif %}
-            {% if vimeo %}<option value="vimeo">Vimeo</option>{% endif %}
+            {% if youtube %}<option value="youtube"{% if lecteur_prefere == 'YOUTUBE' %} selected{% endif %}>YouTube</option>{% endif %}
+            {% if vimeo %}<option value="vimeo"{% if lecteur_prefere == 'VIMEO' %} selected{% endif %}>Vimeo</option>{% endif %}
         </select>
     </div>
 </div>

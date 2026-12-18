@@ -103,9 +103,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'fr-fr'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Europe/Paris'
 
 USE_I18N = True
 
@@ -118,9 +118,12 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 
-# L'administration des vidéos est toujours réservée aux comptes staff.
+# Paramètres de connexion utilisés par l'administration des vidéos.
 LOGIN_URL = 'admin_connexion'
 LOGIN_REDIRECT_URL = 'admin_videos'
+
+# Accès à l'administration rec117 : False par défaut (comptes staff uniquement).
+ADMINISTRATION_OUVERTE = False
 
 
 # Email

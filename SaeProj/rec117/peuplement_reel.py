@@ -7,7 +7,7 @@ import urllib.parse
 import urllib.request
 from django.contrib.auth.models import User
 
-# Remplace 'app' par le nom de ton application Django (ex: 'videos')
+from .infos_video import lire_page_youtube
 from .models import (
     GenreMusical,
     Artiste,
@@ -20,12 +20,21 @@ from .models import (
 )
 
 # ==============================================================================
-# SURCHARGE MANUELLE OPTIONNELLE (si une description n'indique pas la question)
+# SURCHARGE MANUELLE DES QUESTIONS
 # Clé : (nom_artiste, ordre) -> Valeur : "Intitulé exact de la question"
+# La vidéo 4 de Rivkah est mal titrée sur YouTube (« Quel drôle de festival »,
+# comme la vidéo 2) : on y entend en fait la question sur les promesses et les
+# mensonges. Sans cette surcharge, les extraits 2 et 4 auraient la même question
+# et la fiche d'un extrait de Rivkah proposerait « posée à Rivkah ».
 # ==============================================================================
 QUESTIONS_SURCHARGE = {
-    # ("Rivkah", 2): "Quel drôle de festival ?",
-    # ("Rivkah", 4): "Quelle est ta prochaine étape ?",
+    ("Rivkah", 4): "Promesses et mensonges d'une carrière",
+}
+
+# Titres forcés, pour la même raison (vidéo mal titrée sur YouTube)
+# Clé : (nom_artiste, ordre) -> Valeur : titre de l'extrait
+TITRES_SURCHARGE = {
+    ("Rivkah", 4): "Rivkah - Promesses et mensonges d'une carrière",
 }
 
 
@@ -79,8 +88,8 @@ def fetch_oembed_vimeo(url: str) -> dict:
         return {}
 
 
-def fetch_youtube_description(url: str) -> str:
-    """Récupère la description complète depuis la page YouTube."""
+def fetch_youtube_page(url: str) -> tuple[str, int | None]:
+    """Lit la page YouTube : retourne (description complète, durée en secondes ou None)."""
     video_id = extraire_youtube_id(url)
     watch_url = f"https://www.youtube.com/watch?v={video_id}" if video_id else url
 
@@ -99,16 +108,20 @@ def fetch_youtube_description(url: str) -> str:
         with urllib.request.urlopen(req, timeout=12) as response:
             page_html = response.read().decode("utf-8", errors="ignore")
 
+        # Durée lue comme dans l'administration (lengthSeconds, sinon la balise meta « duration »)
+        duree = lire_page_youtube(page_html).get("duree")
+
         desc_match = re.search(r'"shortDescription"\s*:\s*"((?:[^"\\]|\\.)*)"', page_html)
         if desc_match:
-            return json.loads(f'"{desc_match.group(1)}"').strip()
+            return json.loads(f'"{desc_match.group(1)}"').strip(), duree
 
         og_desc = re.search(r'<meta property="og:description" content="([^"]*)"', page_html)
         if og_desc:
-            return html.unescape(og_desc.group(1)).strip()
+            return html.unescape(og_desc.group(1)).strip(), duree
+        return "", duree
     except Exception:
         pass
-    return ""
+    return "", None
 
 
 def nettoyer_libelle_question(texte: str, nom_artiste: str) -> str:
@@ -169,6 +182,21 @@ def extraire_question_extrait(titre: str, description: str, nom_artiste: str, or
     return question_titre if question_titre else f"{nom_artiste} - Question {ordre}"
 
 
+def duree_extrait(duree_youtube, meta_vimeo: dict):
+    """Durée de l'extrait en secondes, automatique : celle de YouTube, sinon celle de Vimeo (None si inconnue)."""
+    if duree_youtube:
+        return int(duree_youtube)
+    duree = meta_vimeo.get("duration")
+    return int(duree) if duree else None
+
+
+def question_unique(texte: str) -> Question:
+    """Une seule Question par intitulé : la même question posée à deux artistes
+    relie leurs extraits (bifurcation « posée à … »)."""
+    question = Question.objects.filter(texteQuestion=texte).order_by("idQuestion").first()
+    return question or Question.objects.create(texteQuestion=texte)
+
+
 def parser_date_vimeo(upload_date_str: str) -> datetime.date:
     if upload_date_str:
         try:
@@ -183,19 +211,23 @@ def recuperer_infos_artiste(liste_liens: list[dict], nom_artiste: str):
     for item in liste_liens:
         meta_yt = fetch_oembed_youtube(item["youtube"])
         meta_vimeo = fetch_oembed_vimeo(item["vimeo"])
-        description_yt = fetch_youtube_description(item["youtube"])
+        description_yt, duree_yt = fetch_youtube_page(item["youtube"])
         time.sleep(0.3)
 
         titre_yt = (meta_yt.get("title") or "").strip()
         titre_vimeo = (meta_vimeo.get("title") or "").strip()
         description_vimeo = (meta_vimeo.get("description") or "").strip()
 
-        titre_final = titre_yt or titre_vimeo or f"{nom_artiste} - Extrait {item['ordre']}"
+        titre_final = (
+            TITRES_SURCHARGE.get((nom_artiste, item["ordre"]))
+            or titre_yt or titre_vimeo or f"{nom_artiste} - Extrait {item['ordre']}"
+        )
         description_finale = description_yt or description_vimeo or ""
 
         print(f"  [Extrait {item['ordre']}]")
         print(f"    Titre YT    : {titre_yt}")
         print(f"    Titre Vimeo : {titre_vimeo}")
+        print(f"    Durée YT    : {duree_yt}  |  Durée Vimeo : {meta_vimeo.get('duration')}")
         print(f"    Description : {description_finale!r}")
 
         item["infos"] = {
@@ -203,6 +235,7 @@ def recuperer_infos_artiste(liste_liens: list[dict], nom_artiste: str):
             "description": description_finale,
             "meta_vimeo": meta_vimeo,
             "meta_yt": meta_yt,
+            "duree_yt": duree_yt,
         }
 
 
@@ -300,6 +333,7 @@ def run():
             urlVimeo=item["vimeo"],
             urlYoutube=item["youtube"],
             transcription=infos["description"] or f"Transcription de : {infos['titre']}.",
+            duree=duree_extrait(infos["duree_yt"], infos["meta_vimeo"]),
             interview=interview_rivkah,
         )
         # La question de la vidéo, au début (timecode 0) : à affiner ensuite dans l'administration
@@ -335,6 +369,7 @@ def run():
             urlVimeo=item["vimeo"],
             urlYoutube=item["youtube"],
             transcription=infos["description"] or f"Transcription de : {infos['titre']}.",
+            duree=duree_extrait(infos["duree_yt"], infos["meta_vimeo"]),
             interview=interview_gontard,
         )
         # La question de la vidéo, au début (timecode 0) : à affiner ensuite dans l'administration
