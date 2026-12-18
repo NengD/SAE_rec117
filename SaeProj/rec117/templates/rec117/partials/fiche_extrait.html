@@ -32,8 +32,6 @@
                 </div>
                 <p class="modal-desc">{{ extrait.transcription|default:"" }}</p>
                 <div class="related-content">
-                    <h3>Livre dont vous êtes le héros</h3>
-                    <p class="subtitle">Choisissez votre prochain embranchement :</p>
                     <div class="related-links-container">
                         {# Bifurcations : chaque question de la vidéo posée dans une autre vidéo (au bon timecode), puis l'interview complète #}
                         {% for lien in extrait.timecodes.all %}

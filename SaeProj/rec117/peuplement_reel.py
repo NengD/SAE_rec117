@@ -239,6 +239,14 @@ def recuperer_infos_artiste(liste_liens: list[dict], nom_artiste: str):
         }
 
 
+def question_unique(texte: str) -> Question:
+    """Renvoie la question qui a ce texte (sans tenir compte des majuscules), ou la crée.
+    Une même question posée à plusieurs artistes doit être UN SEUL enregistrement :
+    c'est ce qui permet les bifurcations « posée à … » dans la fiche d'un extrait."""
+    return (Question.objects.filter(texteQuestion__iexact=texte).first()
+            or Question.objects.create(texteQuestion=texte))
+
+
 def run():
     print("=== Population de la base via oEmbed (Rivkah & Gontard) ===")
 
