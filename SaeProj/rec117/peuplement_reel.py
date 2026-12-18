@@ -1,10 +1,12 @@
 import datetime
 import html
 import json
+import os
 import re
 import time
 import urllib.parse
 import urllib.request
+from django.conf import settings
 from django.contrib.auth.models import User
 
 from .infos_video import lire_page_youtube
@@ -242,6 +244,16 @@ def recuperer_infos_artiste(liste_liens: list[dict], nom_artiste: str):
 def run():
     print("=== Population de la base via oEmbed (Rivkah & Gontard) ===")
 
+    # 0. Mots de passe des profils de base. En local : admin / rec117 et test / test.
+    # En production (DEBUG=False), les mots de passe de démonstration sont interdits :
+    # ils sont lus dans le fichier .env. Vérifié AVANT de vider la base.
+    mdp_admin = os.environ.get("DJANGO_ADMIN_PASSWORD", "")
+    mdp_test = os.environ.get("DJANGO_TEST_PASSWORD", "")
+    if not settings.DEBUG and not (mdp_admin and mdp_test):
+        raise RuntimeError(
+            "Production : definissez DJANGO_ADMIN_PASSWORD et DJANGO_TEST_PASSWORD dans le fichier .env."
+        )
+
     # 1. Nettoyage de la base
     Extrait.objects.all().delete()
     Interview.objects.all().delete()
@@ -371,9 +383,10 @@ def run():
     print("\n[5/6] 2 interviews et 8 extraits créés.")
 
     # 8. Les 2 profils de base
+    # Mots de passe : voir le début de run() (fichier .env en production).
     profils = [
-        ("admin", "rec117", True),
-        ("test", "test", False),
+        ("admin", mdp_admin or "rec117", True),
+        ("test", mdp_test or "test", False),
     ]
     for identifiant, mot_de_passe, est_admin in profils:
         user, _ = User.objects.get_or_create(username=identifiant)
@@ -383,7 +396,10 @@ def run():
         user.save()
         ProfilUtilisateur.objects.get_or_create(user=user, defaults={"lecteurPrefere": "YOUTUBE"})
 
-    print("[6/6] Profils créés : admin / rec117 (administrateur) et test (utilisateur simple).")
+    if settings.DEBUG:
+        print("[6/6] Profils créés : admin / rec117 (administrateur) et test / test (utilisateur simple).")
+    else:
+        print("[6/6] Profils créés : admin et test (mots de passe du fichier .env).")
     print("=== Base de données peuplée avec succès ! ===")
 
 
